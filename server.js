@@ -46,6 +46,42 @@ app.get('/apps', async (req, res) => {
   }
 });
 
+// 2. جلب تقييمات تطبيق معين
+app.get('/reviews/:appId', async (req, res) => {
+  try {
+    const { appId } = req.params;
+    const result = await pool.query(
+      'SELECT * FROM reviews WHERE app_id = $1 ORDER BY created_at DESC',
+      [appId]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 3. إضافة تقييم جديد
+app.post('/reviews', async (req, res) => {
+  const { appId, userName, rating, comment } = req.body;
+  try {
+    // إضافة التقييم
+    const reviewResult = await pool.query(
+      'INSERT INTO reviews (app_id, user_name, rating, comment) VALUES ($1, $2, $3, $4) RETURNING *',
+      [appId, userName, rating, comment]
+    );
+
+    // تحديث متوسط التقييم في جدول التطبيقات الرئيسي (اختياري ولكنه مفيد للأداء)
+    await pool.query(
+      `UPDATE apps SET rating = (SELECT AVG(rating) FROM reviews WHERE app_id = $1) WHERE id = $1`,
+      [appId]
+    );
+
+    res.json(reviewResult.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 2. إضافة تطبيق (للـ Admin)
 app.post('/apps', async (req, res) => {
   const { name, developerName, iconUrl, downloadUrl, packageName, version, size, description, rating } = req.body;
