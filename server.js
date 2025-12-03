@@ -97,4 +97,26 @@ app.post('/apps', async (req, res) => {
   }
 });
 
+app.put('/apps/:id', async (req, res) => {
+  const { id } = req.params;
+  const { name, developerName, iconUrl, downloadUrl, packageName, version, size, description, rating, screenshots } = req.body;
+
+  try {
+    const result = await pool.query(
+      `UPDATE apps 
+       SET name = $1, developer_name = $2, icon_url = $3, download_url = $4, package_name = $5, version = $6, size = $7, description = $8, rating = $9, screenshots = $10
+       WHERE id = $11 RETURNING *`,
+      [name, developerName, iconUrl, downloadUrl, packageName, version, size, description, rating, screenshots, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "التطبيق غير موجود" });
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.listen(3000, () => console.log('Server running on port 3000'));
